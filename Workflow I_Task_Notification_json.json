@@ -1,0 +1,198 @@
+{
+  "name": "n8n Automation Lab",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "databaseId": {
+          "__rl": true,
+          "value": "43c27d99-87e8-8094-8a32-fa6a5855628a",
+          "mode": "list",
+          "cachedResultName": "Task Management",
+          "cachedResultUrl": "https://app.notion.com/p/43c27d9987e880948a32fa6a5855628a"
+        },
+        "simple": false
+      },
+      "id": "1dfcb2b8-355d-4ccf-8a16-39d8aae42f19",
+      "name": "New Notion Task",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [
+        16,
+        48
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "bkvuMQQky0D0eXwn",
+          "name": "Notion-Automation Lab"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item, index) => {\n// The Notion Trigger should use Simplify = OFF.\nconst page = item.json;\nconst p = page.properties ?? {};\nconst get = (name) => p[name] ?? {};\nconst plain = (parts) => (parts ?? []).map(x => x.plain_text ?? x.text?.content ?? '').join('');\nconst title = (name) => plain(get(name).title);\nconst rich = (name) => plain(get(name).rich_text);\nconst option = (name) => get(name).status?.name ?? get(name).select?.name ?? '';\n// Escape Slack control characters in user-supplied text.\nconst safe = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\n\nconst task = title('Task Name').trim();\nif (!task) return [];\nconst status = option('Status') || 'Not set';\nconst priority = option('Priority') || 'Not set';\nconst dueDate = get('Due Date').date?.start || 'Not set';\nconst assignee = (get('Assignee').people ?? []).map(x => x.name || x.id).join(', ') || 'Unassigned';\nconst message = [\n  '*New task created in Notion*',\n  '*Task:* ' + safe(task),\n  '*Status:* ' + safe(status),\n  '*Priority:* ' + safe(priority),\n  '*Due date:* ' + safe(dueDate),\n  '*Assignee:* ' + safe(assignee),\n  page.url ? '<' + page.url + '|Open task in Notion>' : ''\n].filter(Boolean).join('\\n');\nreturn [{json: {task, status, priority, dueDate, assignee, message, notionPageId: page.id}, pairedItem: {item: index}}];\n});"
+      },
+      "id": "14d96269-c095-4320-8e54-3138193ee1fa",
+      "name": "Prepare Task Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CU9CRTH3L",
+          "mode": "list",
+          "cachedResultName": "n8n-alerts"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "4088e77e-7a90-4b0e-8a6b-96278e564099",
+      "name": "Notify Slack Alerts",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        976,
+        48
+      ],
+      "webhookId": "362feee9-0f05-4f9d-9dba-4363a7effa2f",
+      "credentials": {
+        "slackApi": {
+          "id": "YlumiJiXAlKbjJFp",
+          "name": "Notify Slack Alerts"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        48
+      ],
+      "id": "2719ee3b-f9f0-4763-bbe3-c84a0b867dbf",
+      "name": "Wait",
+      "webhookId": "bf436e85-162f-4809-914d-024db85e3ffc"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "get",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 3,
+      "position": [
+        464,
+        48
+      ],
+      "id": "f3ea35b0-33b2-4c98-aad9-bef11a320a7c",
+      "name": "Get a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "bkvuMQQky0D0eXwn",
+          "name": "Notion-Automation Lab"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-I Automated Task Notification\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+        "height": 224,
+        "width": 1184,
+        "color": "#8CBCC5"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        -32
+      ],
+      "typeVersion": 1,
+      "id": "d00ebf66-9139-4167-bdd0-e2c55e37cc42",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Notion Task": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Task Notification": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a database page": {
+      "main": [
+        [
+          {
+            "node": "Prepare Task Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7e428efe-0783-49c7-9343-92cfd40e64de",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bae76b2d6e4fde135c0ddb6514d3d84800b98bf5c129ccc3093af1a9a1292122"
+  },
+  "nodeGroups": [],
+  "id": "Cvoj61i3jwE5thtw",
+  "tags": []
+}

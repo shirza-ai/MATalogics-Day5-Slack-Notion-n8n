@@ -1,0 +1,229 @@
+{
+  "name": "MATalogics Day 5 - Workflow II - Client Onboarding v2",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "databaseId": {
+          "__rl": true,
+          "value": "43c27d99-87e8-80dc-951c-dba56fc93fd9",
+          "mode": "list",
+          "cachedResultName": "Client Onboarding-new",
+          "cachedResultUrl": "https://app.notion.com/p/43c27d9987e880dc951cdba56fc93fd9"
+        },
+        "simple": false
+      },
+      "id": "7c4356a9-5d56-4a27-8b94-973e6c4c8178",
+      "name": "New Notion Client",
+      "type": "n8n-nodes-base.notionTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "bkvuMQQky0D0eXwn",
+          "name": "Notion-Automation Lab"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "id": "efa7dd2d-27e9-40a0-8d77-eba6e2a75a8f",
+      "name": "Wait for Client Details",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        0
+      ],
+      "webhookId": "35c27aaf-6606-49ff-8e78-9a9322f3e7bb"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "get",
+        "pageId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "simple": false
+      },
+      "id": "379431c7-897b-4009-bf5b-563899f6b2a1",
+      "name": "Fetch Latest Client Details",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "bkvuMQQky0D0eXwn",
+          "name": "Notion-Automation Lab"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item, index) => {\n// The preceding Notion Get node must use Simplify = OFF.\nconst page = item.json;\nconst p = page.properties ?? {};\nconst get = (name) => p[name] ?? {};\nconst plain = (parts) => (parts ?? []).map(x => x.plain_text ?? x.text?.content ?? '').join('');\nconst title = (name) => plain(get(name).title);\nconst rich = (name) => plain(get(name).rich_text);\nconst option = (name) => get(name).status?.name ?? get(name).select?.name ?? '';\n\nconst clientName = title('Client Name').trim();\nif (!clientName) throw new Error('Client Name is empty. Fill in the Notion entry before onboarding.');\nconst company = rich('Company').trim() || 'Not set';\nconst service = option('Service') || 'Not set';\nconst status = option('Status') || 'Not set';\nconst slug = clientName.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/g,'') || 'new-client';\n// Stable short Notion ID suffix avoids collisions between clients with the same name.\nconst suffix = String(page.id ?? '').replace(/[^a-f0-9]/gi,'').slice(-8).toLowerCase();\nif (!suffix) throw new Error('Missing Notion page ID');\nconst channelName = 'client-' + slug + '-' + suffix;\nreturn [{json:{clientName,company,service,status,channelName,notionPageId:page.id,notionUrl:page.url ?? ''}, pairedItem:{item:index}}];\n});"
+      },
+      "id": "e3c4c4bf-12d3-41a8-81b4-7016f4fbf899",
+      "name": "Prepare Client Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "channel",
+        "channelId": "={{ $json.channelName }}"
+      },
+      "id": "8822c778-64cd-403b-b1ac-db666e2ac44f",
+      "name": "Create Client Slack Channel",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1040,
+        0
+      ],
+      "webhookId": "7641af1f-407f-4e39-849a-432c20162e3a",
+      "credentials": {
+        "slackApi": {
+          "id": "YlumiJiXAlKbjJFp",
+          "name": "Notify Slack Alerts"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CU9CTP62W",
+          "mode": "list",
+          "cachedResultName": "client-updates"
+        },
+        "text": "={{ (() => { const c = $('Prepare Client Data').item.json; const ch = $json.channel ?? $json; const safe = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); return ['*New client onboarded*','*Client:* ' + safe(c.clientName),'*Company:* ' + safe(c.company),'*Service:* ' + safe(c.service),'*Status:* ' + safe(c.status),'*New channel:* ' + (ch.id ? '<#' + ch.id + '>' : '#' + c.channelName),c.notionUrl ? '<' + c.notionUrl + '|Open client in Notion>' : ''].filter(Boolean).join('\\n'); })() }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "c3ecd397-797e-4205-8584-a5189653b683",
+      "name": "Notify Client Updates",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1296,
+        0
+      ],
+      "webhookId": "87463c6a-7ea2-4b74-bde6-0f42681bb2cf",
+      "credentials": {
+        "slackApi": {
+          "id": "YlumiJiXAlKbjJFp",
+          "name": "Notify Slack Alerts"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-II Automated Client Onboarding\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+        "height": 272,
+        "width": 1536,
+        "color": "#8CBCC5"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        -80
+      ],
+      "typeVersion": 1,
+      "id": "f362b49f-a566-45a3-8850-bf489a78b6e5",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Notion Client": {
+      "main": [
+        [
+          {
+            "node": "Wait for Client Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Client Details": {
+      "main": [
+        [
+          {
+            "node": "Fetch Latest Client Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Latest Client Details": {
+      "main": [
+        [
+          {
+            "node": "Prepare Client Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Client Data": {
+      "main": [
+        [
+          {
+            "node": "Create Client Slack Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Client Slack Channel": {
+      "main": [
+        [
+          {
+            "node": "Notify Client Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a9944cd7-6757-461c-a881-15605013092f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bae76b2d6e4fde135c0ddb6514d3d84800b98bf5c129ccc3093af1a9a1292122"
+  },
+  "nodeGroups": [],
+  "id": "ukANxAIBOCSyragj",
+  "tags": []
+}

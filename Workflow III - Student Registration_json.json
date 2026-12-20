@@ -1,0 +1,158 @@
+{
+  "name": "MATalogics Day 5 - Workflow III - Student Registration v2",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1BFohTy7agHCT6GIP7Q8xC90kESwDnW43Clb1LdknDUE",
+          "mode": "list",
+          "cachedResultName": "MATalogics Student Registration Responses",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1BFohTy7agHCT6GIP7Q8xC90kESwDnW43Clb1LdknDUE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1364431488,
+          "mode": "list",
+          "cachedResultName": "Form Responses 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1BFohTy7agHCT6GIP7Q8xC90kESwDnW43Clb1LdknDUE/edit#gid=1364431488"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "id": "c3cfc876-7e1e-489c-9d72-bf0f1bf69b8a",
+      "name": "New Registration Response",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "LHdbz9jNcCAIJN2X",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Read the Google Forms response headers, not fixed test values.\nconst fields = Object.fromEntries(Object.entries($json).map(([key, value]) => [key.trim().toLowerCase(), value]));\nconst name = String(fields.name ?? fields['student name'] ?? '').trim();\nconst email = String(fields.email ?? fields['email address'] ?? '').trim();\nconst courseInput = String(fields.course ?? '').trim();\nconst status = String(fields.status ?? '').trim() || 'New';\nconst courses = ['AI Automation', 'AI Powered Digital Marketing', 'Aviation Marketing'];\nconst course = courses.find(c => c.toLowerCase() === courseInput.toLowerCase());\nif (!name || !email || !courseInput) throw new Error('Name, Email and Course are required.');\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error('Invalid email address.');\nif (!course) throw new Error('Unrecognized course: ' + courseInput + '. Check the Google Form course options.');\nreturn { json: { name, email, course, status } };"
+      },
+      "id": "e1ae28fb-c0d8-4795-9fa0-729b75ab3b37",
+      "name": "Prepare Student Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "43c27d99-87e8-80aa-88d9-fca2a47aff5d",
+          "mode": "list",
+          "cachedResultName": "Student Registration",
+          "cachedResultUrl": "https://app.notion.com/p/43c27d9987e880aa88d9fca2a47aff5d"
+        },
+        "title": "={{ $json.name }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Email|email",
+              "emailValue": "={{ $json.email }}"
+            },
+            {
+              "key": "Course|select",
+              "selectValue": "={{ $json.course }}"
+            },
+            {
+              "key": "Status|status",
+              "statusValue": "={{ $json.status }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f348a0b6-593c-4fb2-be37-26243ca0b83a",
+      "name": "Create Student Record",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        528,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "bkvuMQQky0D0eXwn",
+          "name": "Notion-Automation Lab"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## WORKFLOW-III Student Registration\n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)",
+        "height": 256,
+        "width": 752,
+        "color": "#8CBCC5"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        -64
+      ],
+      "typeVersion": 1,
+      "id": "130c3523-a876-4949-9c64-45c2bcaf3322",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Registration Response": {
+      "main": [
+        [
+          {
+            "node": "Prepare Student Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Student Data": {
+      "main": [
+        [
+          {
+            "node": "Create Student Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5512dcb7-f93c-49f0-bcb2-95b09194e2c7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bae76b2d6e4fde135c0ddb6514d3d84800b98bf5c129ccc3093af1a9a1292122"
+  },
+  "nodeGroups": [],
+  "id": "t2OeAKtEWqr9Ylnq",
+  "tags": []
+}
